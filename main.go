@@ -26,7 +26,7 @@ func handleV2(w http.ResponseWriter, req *http.Request) {
 	// path has to return 2xx but doesn't have to have content
 }
 
-func findAndExportImage(ctx context.Context, imageName, imageTagOrDigest string, auth *ImageAuthConfig) (bool, error) {
+func dockerNameForImage(imageName, imageTagOrDigest string) string {
 	// turn image name and tagOrDigest into a single string that's recognizable
 	// as an image by Docker.
 	var fullName string
@@ -46,6 +46,11 @@ func findAndExportImage(ctx context.Context, imageName, imageTagOrDigest string,
 			fullName = strings.TrimPrefix(fullName, "library/")
 		}
 	}
+	return fullName
+}
+
+func findAndExportImage(ctx context.Context, imageName, imageTagOrDigest string, auth *ImageAuthConfig) (bool, error) {
+	fullName := dockerNameForImage(imageName, imageTagOrDigest)
 
 	// find or pull image.
 	image, err := DockerImageInspect(ctx, fullName)
@@ -401,6 +406,26 @@ func ensureImageInCache(ctx context.Context, imageName, imageTagOrDigest string,
 		if err != nil {
 			return false, nil
 		}
+
+		// if we have the index and the original ref isn't an explicit digest, check
+		// that the Docker image hasn't changed. `docker inspect` returns an image ID
+		// which matches a blob (either a manifest on containerd, or a config on legacy
+		// image store), so if we don't have that blob we can assume the image has changed.
+		if exists && !strings.HasPrefix(imageTagOrDigest, "sha256:") {
+			fullName := dockerNameForImage(imageName, imageTagOrDigest)
+			image, err := DockerImageInspect(ctx, fullName)
+			if err != nil {
+				return false, err
+			}
+
+			configCachePath := cachedBlobFilenameForSha256(imageName, strings.TrimPrefix(image.ID, "sha256:"))
+			configExists, err := fileExists(configCachePath)
+			if !configExists {
+				log.Printf("Missing config blob from Docker image %s", fullName)
+				exists = false
+			}
+		}
+
 		if exists {
 			return true, nil
 		}
@@ -587,6 +612,9 @@ func handleManifests(w http.ResponseWriter, req *http.Request) {
 	// mimetype application/vnd.docker.distribution.manifest.list.v2+json.
 	// in order to keep image ids identical to what users see in `docker image ls`,
 	// follow the index.json and return the manifest list instead.
+	// (however, if using the legacy image store (not containerd), the digest won't
+	// match anyways, since Docker uses the config blob's digest as the overall image
+	// digest. we can't return the config blob directly as k8s will fail to work.)
 	if !strings.HasPrefix(tagOrDigest, "sha256:") {
 		index, err := ParseIndexFile(cachedIndexFilename(name, tagOrDigest))
 		// TODO: for these errors, should we just log it and return the index content as-is?
