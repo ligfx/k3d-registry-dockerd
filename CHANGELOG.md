@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
-## [Unreleased]
+## [0.11] - 2026-12-18
 - Update base image from Alpine 3.20.0 -> 3.25.1
 - Add a basic image healthcheck. Solves [#25 Feature request: Health check](https://github.com/ligfx/k3d-registry-dockerd/issues/25).
 - Re-exports images referenced by tag when the tag contents have changed on the Docker side, e.g., for a `latest` tag. Solves [#26 Always pull :latest tag images](https://github.com/ligfx/k3d-registry-dockerd/issues/26).
