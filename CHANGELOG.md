@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
+## Unreleased
+- Bugfix: missing error handling when checking whether to re-export an image.
+
 ## [0.11] - 2026-12-18
 - Update base image from Alpine 3.20.0 -> 3.25.1
 - Add a basic image healthcheck. Solves [#25 Feature request: Health check](https://github.com/ligfx/k3d-registry-dockerd/issues/25).

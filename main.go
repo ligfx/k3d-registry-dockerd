@@ -418,11 +418,16 @@ func ensureImageInCache(ctx context.Context, imageName, imageTagOrDigest string,
 				return false, err
 			}
 
-			configCachePath := cachedBlobFilenameForSha256(imageName, strings.TrimPrefix(image.ID, "sha256:"))
-			configExists, err := fileExists(configCachePath)
-			if !configExists {
-				log.Printf("Missing config blob from Docker image %s", fullName)
-				exists = false
+			if image != nil {
+				configCachePath := cachedBlobFilenameForSha256(imageName, strings.TrimPrefix(image.ID, "sha256:"))
+				configExists, err := fileExists(configCachePath)
+				if err != nil {
+					return false, err
+				}
+				if !configExists {
+					log.Printf("Missing config blob from Docker image %s", fullName)
+					exists = false
+				}
 			}
 		}
 
